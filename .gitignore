@@ -1,0 +1,14 @@
+# CMake/Ninja build output (regenerated via `cmake --preset <name> && cmake --build --preset <name>`)
+build/
+
+# Presentation diagrams (generated / large binary assets, not source)
+diagrams/
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# Generated audio captures produced by the tools/ scripts and Renode demos
+# (see each project's README "Running"/"Renode" sections for how these are made)
+out.wav
+captured.wav

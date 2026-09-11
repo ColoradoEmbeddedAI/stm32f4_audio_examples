@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "stm32",
+      "displayName": "STM32F407 WAV audio-out",
+      "description": "WAV -> UART -> CS43L22 speaker/headphone playback demo",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/stm32",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/arm-none-eabi.cmake",
+        "CMAKE_BUILD_TYPE": "MinSizeRel"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "stm32",
+      "displayName": "Build firmware",
+      "configurePreset": "stm32"
+    }
+  ]
+}

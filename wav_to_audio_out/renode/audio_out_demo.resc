@@ -1,0 +1,54 @@
+# audio_out_demo.resc
+#
+# Runs the wav_to_audio_out firmware and:
+#   1. Uses CS43L22.cs (I2C register stub) so the codec init sequence in
+#      src/audio_out.c completes without hanging -- a boot/init smoke test.
+#   2. Additionally captures whatever audio samples DMA1 Stream5 actually
+#      moves. Renode's stock SPI.STM32SPI model (used for spi3/I2S3) only
+#      supports 32-bit bus access and silently drops the 16-bit DMA writes
+#      this firmware's playback DMA issues. SPI3_I2S_TX.cs replaces spi3
+#      with a model that also supports 16-bit access, and writes every
+#      sample straight to /tmp/audio_out_capture.raw, which
+#      wav_capture_to_wav.py then wraps into a real .wav.
+#
+#      NOTE: this only ever captures silence, not real streamed audio --
+#      a separate, deeper Renode limitation (its DMA controller has no
+#      circular-mode reload). See SPI3_I2S_TX.cs and ../README.md's
+#      "Renode" section for the full explanation.
+#
+# Run with (from the project root):
+#   renode renode/audio_out_demo.resc
+# Then, in another terminal:
+#   python3 tools/wav_to_uart.py some_test.wav --tcp localhost:3456
+# Then, after it finishes:
+#   python3 renode/wav_capture_to_wav.py --output captured.wav
+
+$bin ?= @build/stm32/firmware.elf
+
+i @renode/CS43L22.cs
+i @renode/SPI3_I2S_TX.cs
+
+mach create
+machine LoadPlatformDescription @renode/stm32f4_discovery_audio.repl
+
+# Swap the stock spi3 (no transmit-side DMA connector) for our custom model.
+# See spi3_override.repl for why this can't just be folded into the repl
+# `using` chain above.
+sysbus Unregister spi3
+machine LoadPlatformDescription @renode/spi3_override.repl
+
+sysbus LoadELF $bin
+
+# Bridge USART2 to a TCP server socket, same pattern as the audio-in demo
+# and ../../first_renode/scripts/full_demo.resc.
+emulation CreateServerSocketTerminal 3456 "uart_term" false
+connector Connect sysbus.usart2 uart_term
+
+# Verbose per-register I2C logging is available for debugging the CS43L22
+# init sequence, but it has a real performance cost -- Renode's
+# interrupt-heavy emulation of this firmware (921600 baud UART RX ISR + I2S3
+# DMA ISR) is already noticeably slower than real-time, so leave this
+# commented out unless you need it:
+# logLevel -1 sysbus.i2c1.cs43l22
+
+start

@@ -1,0 +1,41 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "stm32",
+      "displayName": "STM32F407 audio-in (real mic)",
+      "description": "Mic -> UART -> WAV demo, real PDM microphone capture",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/stm32",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/arm-none-eabi.cmake",
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "MIC_SOURCE": "real"
+      }
+    },
+    {
+      "name": "stm32-renode",
+      "displayName": "STM32F407 audio-in (Renode synthetic mic)",
+      "description": "Mic -> UART -> WAV demo, WAV-derived synthetic source for Renode (no PDM mic model)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/stm32-renode",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/arm-none-eabi.cmake",
+        "CMAKE_BUILD_TYPE": "MinSizeRel",
+        "MIC_SOURCE": "synthetic"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "stm32",
+      "displayName": "Build firmware (real mic)",
+      "configurePreset": "stm32"
+    },
+    {
+      "name": "stm32-renode",
+      "displayName": "Build firmware (Renode synthetic mic)",
+      "configurePreset": "stm32-renode"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+// spi3_override.repl
+//
+// The stock stm32f4.repl's spi3 (SPI.STM32SPI) only supports 32-bit bus
+// access, but DMA1 Stream5 (this firmware's CS43L22 playback DMA) is
+// configured PSIZE=HalfWord, so its writes to SPI3->DR are silently
+// dropped. SPI3_I2S_TX.cs replaces it with a model that also implements
+// 16-bit access, so those writes actually land and get captured.
+//
+// A repl `using` chain can't redeclare a peripheral under a different class
+// (Error E02: "Variable already declared"), so this file is loaded
+// separately, from audio_out_demo.resc, *after* `sysbus Unregister spi3`
+// has removed the stock instance:
+//
+//   machine LoadPlatformDescription @renode/stm32f4_discovery_audio.repl
+//   sysbus Unregister spi3
+//   i @renode/SPI3_I2S_TX.cs
+//   machine LoadPlatformDescription @renode/spi3_override.repl
+//
+// See SPI3_I2S_TX.cs for what the replacement model actually does, and its
+// header comment / ../README.md's "Renode" section for why even this only
+// ever captures silence (a separate, deeper Renode DMA-controller
+// limitation this peripheral can't work around).
+spi3: SPI.SPI3_I2S_TX @ sysbus 0x40003C00

@@ -1,0 +1,57 @@
+# audio_in_demo.resc
+#
+# Runs the audio_in_to_wav firmware (built with the "stm32-renode" preset,
+# which links src/synthetic_mic.c instead of src/pdm_mic.c -- Renode has no
+# PDM microphone model, so real mic capture cannot be emulated) and bridges
+# USART2 to a TCP socket so tools/uart_to_wav.py can capture it exactly like
+# real hardware, just replaying WAV-derived samples instead of live sound.
+#
+# Which reference WAV gets replayed is selected here at Renode invocation
+# time, not at build time: $pcm_file/$pcm_samples default to a pre-converted
+# copy of the same WAV baked into the committed firmware.elf
+# (renode/default_synthetic_audio.bin, generated from ../testdata/sample.wav
+# by tools/wav_to_pcm_bin.py), but `sysbus LoadBinary` below overwrites
+# synthetic_mic.c's synthetic_audio_pcm buffer in-place with whatever this
+# points at -- so a single compiled firmware.elf can replay any WAV (up to
+# the buffer's compiled-in 96000-sample/6-second capacity) without a
+# rebuild. tools/run_audio_in_demo.py automates the convert-then-launch
+# steps end to end; see the "Renode" section of ../README.md to do it by
+# hand with `renode -e` overrides.
+#
+# Run with:
+#   renode renode/audio_in_demo.resc
+# Then, in another terminal:
+#   python3 tools/uart_to_wav.py --tcp localhost:3456 --duration 6 --output out.wav
+
+$bin ?= @build/stm32-renode/firmware.elf
+$pcm_file ?= @renode/default_synthetic_audio.bin
+$pcm_samples ?= 96000
+
+mach create
+machine LoadPlatformDescription @renode/stm32f4_discovery_full.repl
+sysbus LoadELF $bin
+
+sysbus LoadBinary $pcm_file `sysbus GetSymbolAddress "synthetic_audio_pcm"`
+
+# synthetic_audio_pcm_len lives in .data (RAM, not flash), so writing it here
+# -- before `start` -- gets silently clobbered the instant Reset_Handler
+# copies .data from flash to RAM during boot. Fix: stash the override value
+# in CCM RAM scratch space and copy it into the real variable via a one-shot
+# CPU hook at pdm_mic_init() entry, which runs after the .data copy but
+# before anything reads synthetic_audio_pcm_len.
+#
+# Scratch address: NOT 0x10000000 (CCM RAM's base) -- synthetic_mic.c's own
+# pcm_ring is section(".ccmram")-placed and links to exactly that address
+# (verify with `arm-none-eabi-nm firmware.elf | grep pcm_ring` after any
+# source change that might affect link order), so writing there would
+# corrupt its first bytes. The last word of CCM RAM is always free instead
+# (current CCM usage tops out well below the 64KB region end).
+sysbus WriteDoubleWord 0x1000FFFC $pcm_samples
+cpu AddHook `sysbus GetSymbolAddress "pdm_mic_init"` "self.Bus.WriteDoubleWord(self.Bus.GetSymbolAddress('synthetic_audio_pcm_len'), self.Bus.ReadDoubleWord(0x1000FFFC))"
+
+# Bridge USART2 to a TCP server socket on port 3456 so uart_to_wav.py can
+# connect like a real serial port (nc/telnet/picocom also work for manual poking).
+emulation CreateServerSocketTerminal 3456 "uart_term" false
+connector Connect sysbus.usart2 uart_term
+
+start

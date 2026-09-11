@@ -1,0 +1,37 @@
+// stm32f4_discovery_audio.repl
+//
+// Extends the stock STM32F4Discovery-kit platform description with the
+// CS43L22 stereo DAC on I2C1 (from CS43L22.cs -- an I2C register stub so
+// the CS43L22 init sequence in src/audio_out.c doesn't hang), plus the same
+// memory-sizing/SysTick fixes used by
+// ../../audio_in_to_wav/renode/stm32f4_discovery_full.repl.
+//
+// Usage -- in your .resc script (run from the project root):
+//   i @renode/CS43L22.cs
+//   mach create
+//   machine LoadPlatformDescription @renode/stm32f4_discovery_audio.repl
+//
+// The CS43L22 datasheet specifies a 7-bit I2C address of 0x4A (AD0 tied low,
+// which is how it is wired on the STM32F4Discovery schematic).
+
+using "platforms/boards/stm32f4_discovery-kit.repl"
+
+cs43l22: Sensors.CS43L22 @ i2c1 0x4A
+
+// This firmware's hal_init() switches to the 168 MHz PLL before programming
+// SysTick for a 1 ms tick at that clock (SYSTICK->LOAD = 168000-1).
+nvic:
+    systickFrequency: 168000000
+
+// Real STM32F407 has 64KB of CPU-only CCM RAM at 0x10000000, used here for
+// uart_rx.c's RX ring buffer; missing from Renode's stock stm32f4.repl.
+ccmram: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x10000
+
+// Stock stm32f4.repl models sram as 256KB and flash as 2MB. The real
+// STM32F407VG has 128KB of main SRAM and 1MB of flash.
+sram:
+    size: 0x20000
+
+flash:
+    size: 0x100000
