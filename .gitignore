@@ -12,3 +12,14 @@ __pycache__/
 # (see each project's README "Running"/"Renode" sections for how these are made)
 out.wav
 captured.wav
+
+# Auto-generated synthetic-mic buffer (tools/wav_to_c_array.py) -- always
+# regenerate per consumer, never commit. A checked-in copy here would win
+# every #include "generated/synthetic_audio_data.h" in synthetic_mic.c over
+# any downstream project's own regenerated header at that same relative
+# path, since a quote-include resolves relative to the including file's own
+# directory before consulting any -I search path -- silently shadowing
+# whatever a consuming project (e.g. a lab's CMake build) generates for
+# itself. This exact file was accidentally committed in the initial commit;
+# see git history if you need the old placeholder content back.
+audio_in_to_wav/src/generated/synthetic_audio_data.h
