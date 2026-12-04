@@ -1,3 +1,5 @@
+Requires setup 1B (1D if using the board) (setup v2)
+
 # stm32f4_audio_examples
 
 Two bare-metal audio examples for the STM32F4 Discovery board:

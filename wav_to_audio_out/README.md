@@ -144,7 +144,7 @@ python3 renode/wav_capture_to_wav.py --output captured.wav
 ## Python tools (reference)
 
 All scripts are pure standard library (Python 3, `wave` + `audioop`; `pyserial`
-only for `--port`). Run them from the project root. `audioop` was removed in
+only for `--port`, installed by setup part 1D). Run them from the project root. `audioop` was removed in
 Python 3.13 — `wav_to_uart.py` then needs an older interpreter or a
 pre-converted WAV (`ffmpeg -ar 16000 -ac 1 -sample_fmt s16 -i in.wav out.wav`).
 

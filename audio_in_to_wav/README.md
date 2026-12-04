@@ -160,7 +160,7 @@ needs no further rebuild.
 ## Python tools (reference)
 
 All scripts are pure standard library (Python 3, `wave` + `audioop`; `pyserial`
-only for `--port`). Run them from the project root. `audioop` was removed in
+only for `--port`, installed by setup part 1D). Run them from the project root. `audioop` was removed in
 Python 3.13 — the format-converting scripts need an older interpreter or a
 pre-converted 16 kHz mono WAV.
 
