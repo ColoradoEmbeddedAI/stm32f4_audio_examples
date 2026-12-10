@@ -1,4 +1,4 @@
-Requires setup 1B (1D if using the board) (setup v2)
+Requires setup [1B](https://github.com/ColoradoEmbeddedAI/setup/blob/main/parts/1B-arm-toolchain-and-renode.md) ([1D](https://github.com/ColoradoEmbeddedAI/setup/blob/main/parts/1D-stm32f4-discovery-board.md) if using the board) ([setup v2](https://github.com/ColoradoEmbeddedAI/setup))
 
 # stm32f4_audio_examples
 
