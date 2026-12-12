@@ -22,7 +22,7 @@
  *                defined in src/uart_rx.c)
  *   SysTick_Handler, DMA1_Stream5_IRQHandler, and USART2_IRQHandler are
  *   plain (non-weak) externs here, matching
- *   ../../wakeword_et_dev/startup_stm32f407.s's style, since each is always
+ *   an earlier internal project's style, since each is always
  *   defined exactly once with no weak-override use case in this project.
  */
 

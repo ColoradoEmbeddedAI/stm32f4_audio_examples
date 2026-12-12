@@ -10,8 +10,8 @@ extern "C" {
 /*
  * Initialize the CS43L22 audio DAC and I2S3 DMA playback.
  *
- * Adapted from ../../../echo_voice/src/audio_out.h / audio_out.c. Key
- * difference: echo_voice's version relies on pdm_mic_init() having already
+ * Adapted from an earlier internal project's audio_out.h / audio_out.c. Key
+ * difference: that version relies on pdm_mic_init() having already
  * started PLLI2S (it shares the mic/speaker clock); this project has no
  * mic path, so audio_out_init() starts PLLI2S itself. Samples are pulled
  * from uart_rx.c's ring buffer instead of a mic delay ring.

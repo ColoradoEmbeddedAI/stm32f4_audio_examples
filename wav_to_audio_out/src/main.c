@@ -5,7 +5,7 @@
  * No known-working reference exists for this direction anywhere in this
  * repo, so the wire protocol here is new design (see uart_rx.h/uart_rx.c
  * for the flow-control rationale), built on top of
- * ../../echo_voice/src/audio_out.c's proven CS43L22/I2S3 register sequence.
+ * a proven CS43L22/I2S3 register sequence from an earlier internal project.
  *
  * Protocol:
  *   1. Board resets, inits hardware (UART temporarily at 115200).

@@ -15,19 +15,34 @@ Usage:
         --max-samples 96000
 
 --max-samples must match (or be smaller than) SYNTHETIC_AUDIO_PCM_LEN in
-src/generated/synthetic_audio_data.h -- the firmware.elf currently in use
+the build's generated/synthetic_audio_data.h -- the firmware.elf currently in use
 cannot be made to accept more samples than it was built with.
 """
 
 import argparse
-import audioop
 import struct
 import sys
+import warnings
 import wave
 
 TARGET_RATE = 16000
 TARGET_WIDTH = 2  # bytes (16-bit)
 TARGET_CHANNELS = 1
+
+
+def import_audioop():
+    """Only needed when the input isn't already mono/16-bit/16 kHz.
+    audioop is deprecated in Python 3.12 (warning silenced here) and was
+    removed in 3.13."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        try:
+            import audioop
+        except ImportError:
+            sys.exit("This WAV needs format conversion, but the stdlib 'audioop' module is\n"
+                     "unavailable (removed in Python 3.13+). Pre-convert it instead:\n"
+                     f"  ffmpeg -i in.wav -ar {TARGET_RATE} -ac 1 -sample_fmt s16 converted.wav")
+    return audioop
 
 
 def load_and_convert(path, max_samples):
@@ -37,6 +52,8 @@ def load_and_convert(path, max_samples):
         framerate = wf.getframerate()
         raw = wf.readframes(wf.getnframes())
 
+    if (n_channels, sampwidth, framerate) != (TARGET_CHANNELS, TARGET_WIDTH, TARGET_RATE):
+        audioop = import_audioop()
     if n_channels != TARGET_CHANNELS:
         raw = audioop.tomono(raw, sampwidth, 0.5, 0.5)
     if sampwidth != TARGET_WIDTH:

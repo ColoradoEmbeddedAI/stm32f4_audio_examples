@@ -5,7 +5,7 @@
  *   - Added a CCMRAM memory region (64KB @ 0x10000000) and a .ccmram
  *     (NOLOAD) output section, so pdm_mic.c's PCM ring buffer can live in
  *     CPU-only CCM RAM (DMA1 cannot reach 0x10000000) and free up main
- *     SRAM. This matches ../../wakeword_et_dev/stm32f407.ld, which needed
+ *     SRAM. This matches an earlier internal project's linker script, which needed
  *     the same addition for the same reason.
  *
  * Memory map:

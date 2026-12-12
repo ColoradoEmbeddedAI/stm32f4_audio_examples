@@ -5,8 +5,8 @@ audio_in_to_wav demo replaying it -- no firmware rebuild required.
 Runs entirely against the already-built build/stm32-renode/firmware.elf
 (see ../CMakeLists.txt's MIC_SOURCE=synthetic preset). This script:
   1. Reads that ELF's synthetic_audio_pcm buffer capacity (its compiled-in
-     maximum, currently 96000 samples / 6 seconds -- see
-     ../src/generated/synthetic_audio_data.h).
+     maximum, 96000 samples / 6 seconds by default -- see
+     SYNTHETIC_AUDIO_SECONDS in ../CMakeLists.txt).
   2. Converts --wav to mono/16-bit/16 kHz PCM via wav_to_pcm_bin.py,
      truncated to that capacity.
   3. Launches Renode with renode/audio_in_demo.resc, overriding $pcm_file/

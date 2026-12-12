@@ -5,7 +5,7 @@
  *   - Added a CCMRAM memory region (64KB @ 0x10000000) and a .ccmram
  *     (NOLOAD) output section, so uart_rx.c's RX ring buffer can live in
  *     CPU-only CCM RAM (DMA1 cannot reach 0x10000000). Same addition as
- *     ../audio_in_to_wav/stm32f407.ld and ../../wakeword_et_dev/stm32f407.ld.
+ *     ../audio_in_to_wav/stm32f407.ld.
  *
  * Memory map:
  *   FLASH:  1 MB  at 0x08000000  (code, rodata, init values)

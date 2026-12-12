@@ -41,6 +41,39 @@ add_executable(firmware.elf
 
 target_include_directories(firmware.elf PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src)
 
+# ── Synthetic-mic buffer (Renode build only) ───────────────────────────────
+# synthetic_mic.c includes "generated/synthetic_audio_data.h". It is
+# generated into the build directory, never into src/generated/: a header
+# there would shadow the one any other project compiling synthetic_mic.c
+# generates for itself (a quote-include looks next to the including file
+# first). SYNTHETIC_AUDIO_SECONDS is the buffer's compiled-in capacity.
+if(MIC_SOURCE STREQUAL "synthetic")
+    set(SYNTHETIC_AUDIO_SECONDS 6 CACHE STRING
+        "Compiled-in synthetic-mic buffer capacity, in seconds (Renode build)")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+    if(EXISTS ${CMAKE_SOURCE_DIR}/src/generated/synthetic_audio_data.h)
+        message(WARNING
+            "${CMAKE_SOURCE_DIR}/src/generated/synthetic_audio_data.h exists and "
+            "will be used instead of the generated header. Delete it.")
+    endif()
+
+    set(SYNTHETIC_AUDIO_WAV ${CMAKE_SOURCE_DIR}/../testdata/sample.wav)
+    set(SYNTHETIC_AUDIO_HDR ${CMAKE_BINARY_DIR}/generated/synthetic_audio_data.h)
+    add_custom_command(
+        OUTPUT ${SYNTHETIC_AUDIO_HDR}
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/wav_to_c_array.py
+            ${SYNTHETIC_AUDIO_WAV}
+            --output ${SYNTHETIC_AUDIO_HDR}
+            --seconds ${SYNTHETIC_AUDIO_SECONDS}
+        DEPENDS ${CMAKE_SOURCE_DIR}/tools/wav_to_c_array.py ${SYNTHETIC_AUDIO_WAV}
+        COMMENT "Generating generated/synthetic_audio_data.h (${SYNTHETIC_AUDIO_SECONDS} s)"
+        VERBATIM
+    )
+    target_sources(firmware.elf PRIVATE ${SYNTHETIC_AUDIO_HDR})
+    target_include_directories(firmware.elf PRIVATE ${CMAKE_BINARY_DIR})
+endif()
+
 # ── Linker flags ───────────────────────────────────────────────────────────
 target_link_options(firmware.elf PRIVATE
     -nostartfiles

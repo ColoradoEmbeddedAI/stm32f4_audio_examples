@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
 """Capture raw PCM audio streamed from the audio_in_to_wav firmware and save as WAV.
 
-Adapted from ../../../wakeword_et_dev/tools/capture_audio.py (known working).
-Changes from that script:
-  - Renamed capture_audio.py -> uart_to_wav.py.
-  - Added --tcp host:port as an alternative to --port, so the identical
-    script can drive a real serial port OR a Renode UART bridge created by
-    `emulation CreateServerSocketTerminal <port> ...` in a .resc script
-    (see ../renode/audio_in_demo.resc).
-  - Protocol, constants, and capture/save logic are otherwise unchanged.
+Adapted from a known-working capture script from an earlier internal
+project, with --tcp host:port added as an alternative to --port, so the
+identical script can drive a real serial port OR a Renode UART bridge
+created by `emulation CreateServerSocketTerminal <port> ...` in a .resc
+script (see ../renode/audio_in_demo.resc).
 
 Usage:
-    python3 tools/uart_to_wav.py [--port /dev/ttyACM0] [--duration 30] [--output out.wav]
-    python3 tools/uart_to_wav.py --tcp localhost:3456 --duration 10 --output out.wav
+    python3 tools/uart_to_wav.py --port /dev/ttyUSB0 --duration 10 --output out.wav    # Linux/WSL
+    python3 tools/uart_to_wav.py --port /dev/cu.usbserial-0001 --duration 10 --output out.wav  # macOS
+    python3 tools/uart_to_wav.py --tcp localhost:3456 --duration 10 --output out.wav    # Renode
 
 The firmware must be built and flashed (real hardware) or running under
 Renode (see ../renode/audio_in_demo.resc) before running this script.
 
 Steps:
-    1. Flash the firmware (or start it under Renode) and let the board reset.
-    2. Run this script (it waits up to 10 s for the firmware to boot).
+    1. Flash the firmware (or start it under Renode).
+    2. Run this script, then press the board's black reset button (it waits
+       up to 10 s for the firmware's START marker, which is sent only once,
+       right after boot).
     3. The script captures for --duration seconds, then saves the WAV.
-    4. Listen with:  aplay out.wav   (or open in Audacity)
+    4. Listen with:  aplay out.wav (Linux), afplay out.wav (macOS), or
+       open it in Audacity
 
 Sanity check on peak amplitude:
     < 10        -> mic not producing signal (check PB10/PC3 wiring, PDM_SCALE_SHIFT)
@@ -33,6 +34,7 @@ import argparse
 import socket
 import struct
 import sys
+import time
 import wave
 
 
@@ -92,8 +94,9 @@ def parse_args():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", default=None,
-                   help="Serial port, e.g. /dev/ttyACM0 (default if neither "
-                        "--port nor --tcp given: /dev/ttyACM0)")
+                   help="Serial port: /dev/ttyUSB0 on Linux/WSL, /dev/cu.usbserial-* on "
+                        "macOS (list them with: python3 -m serial.tools.list_ports -v). "
+                        "Default if neither --port nor --tcp given: /dev/ttyUSB0")
     p.add_argument("--tcp", default=None, metavar="HOST:PORT",
                    help="Connect to a Renode UART bridge over TCP instead of a serial port, "
                         "e.g. --tcp localhost:3456")
@@ -112,11 +115,12 @@ def open_transport(args):
         print(f"Connecting to Renode UART bridge at {host}:{port_s} ...", flush=True)
         return TcpSerialAdapter(host, int(port_s), SYNC_TIMEOUT)
 
-    port = args.port or "/dev/ttyACM0"
+    port = args.port or "/dev/ttyUSB0"
     try:
         import serial
     except ImportError:
-        sys.exit("pyserial not found. Install with:  pip install pyserial")
+        sys.exit("pyserial not found. Activate the venv that has it (setup part 1D),\n"
+                 "e.g.  source ~/executorch/et-env/bin/activate  or  source ~/venvs/serial/bin/activate")
     print(f"Opening {port} at {BAUD_RATE} baud ...", flush=True)
     try:
         return serial.Serial(port, BAUD_RATE, timeout=SYNC_TIMEOUT)
@@ -124,18 +128,24 @@ def open_transport(args):
         sys.exit(f"Could not open serial port: {e}")
 
 
-def wait_for_sync(ser):
-    """Read until we see the START\\r\\n sync marker from the firmware."""
-    print(f"Waiting for firmware sync (timeout {SYNC_TIMEOUT}s) ...", flush=True)
+def wait_for_sync(ser, reset_hint):
+    """Read until we see the START\\r\\n sync marker from the firmware.
+    SYNC_TIMEOUT is an overall deadline: if the board is already streaming
+    (no reset), bytes keep arriving but the marker never does."""
+    hint = " -- press the board's reset button now" if reset_hint else ""
+    print(f"Waiting for firmware sync (timeout {SYNC_TIMEOUT}s){hint} ...", flush=True)
     buf = b""
-    ser.timeout = SYNC_TIMEOUT
+    ser.timeout = 0.5
+    deadline = time.monotonic() + SYNC_TIMEOUT
     while True:
-        chunk = ser.read(1)
-        if not chunk:
+        if time.monotonic() >= deadline:
             sys.exit("Timed out waiting for firmware START marker.\n"
                      "  - Is the board powered and flashed with this firmware?\n"
                      "  - Did you reset the board after starting this script?\n"
                      "  - Is the baud rate / TCP bridge correct?")
+        chunk = ser.read(1)
+        if not chunk:
+            continue
         buf += chunk
         if buf.endswith(SYNC_MARKER):
             print("Sync received -- firmware is streaming.", flush=True)
@@ -207,13 +217,14 @@ def main():
 
     with open_transport(args) as ser:
         ser.reset_input_buffer()
-        wait_for_sync(ser)
+        wait_for_sync(ser, reset_hint=not args.tcp)
         raw = capture(ser, n_samples)
 
     save_wav(args.output, raw, SAMPLE_RATE)
     print(f"\nSaved to {args.output}")
     print_stats(raw)
-    print(f"\nPlay with:  aplay {args.output}")
+    player = "afplay" if sys.platform == "darwin" else "aplay"
+    print(f"\nPlay with:  {player} {args.output}")
 
 
 if __name__ == "__main__":

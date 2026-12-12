@@ -4,12 +4,12 @@ Streams a `.wav` file from the host over UART to the STM32F4 Discovery
 board, which plays it out through the onboard CS43L22 codec (headphone or
 speaker output, whichever is connected).
 
-Bare-metal (no HAL/RTOS). There is no known-working reference for this
-direction anywhere in this repo, so the wire protocol and buffering here are
-new design, built on `../echo_voice/src/audio_out.c`'s proven CS43L22/I2S3
-register sequence (the only hand-rolled, non-BSP audio-output driver in the
-repo). Linker script, startup file, and `syscalls.c` are copied from
-`../simple_sine_led` (see "Provenance" below for the exact deltas).
+Bare-metal (no HAL/RTOS). The wire protocol and buffering here are new
+design, built on a proven hand-rolled (non-BSP) CS43L22/I2S3 register
+sequence from an earlier internal project. Linker script, startup file, and
+`syscalls.c` are copied from the
+[`simple_sine_led`](https://github.com/ColoradoEmbeddedAI/simple_sine_led)
+sample (see "Provenance" below for the exact deltas).
 
 ## Protocol
 
@@ -54,6 +54,22 @@ openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
 
 ## Running
 
+The Python tools need the virtual environment that has pyserial (setup
+part 1D). Activate it first, in every new terminal:
+```
+source ~/executorch/et-env/bin/activate   # if you did setup part 1C
+source ~/venvs/serial/bin/activate        # otherwise
+```
+(On macOS, the system `python3` is Apple's Python 3.9, which has no
+pyserial.)
+
+The USB-UART adapter is usually `/dev/ttyUSB0` on Ubuntu/WSL2 and
+`/dev/cu.usbserial-<something>` on macOS. `python3 -m serial.tools.list_ports -v`
+lists the ports.
+
+Start the script, then press the board's black reset button (the firmware
+sends its `START` marker only once, right after boot; the script gives up
+after 10 s without it):
 ```
 python3 tools/wav_to_uart.py ../testdata/sample.wav --port /dev/ttyUSB0
 ```
@@ -66,10 +82,12 @@ headphone/speaker output for the duration of the file, plus the small
 amount still buffered in the ring at the moment the script finishes
 sending.
 
-If `audioop` isn't available (removed in Python 3.13+), the script will
-tell you to pre-convert with:
+Converting needs the stdlib `audioop` module (not needed for a WAV that is
+already 16 kHz mono 16-bit, like the ones in `../testdata/`). It was removed
+in Python 3.13; if it isn't available, the script tells you to pre-convert
+with:
 ```
-ffmpeg -ar 16000 -ac 1 -sample_fmt s16 -i some_song.wav converted.wav
+ffmpeg -i some_song.wav -ar 16000 -ac 1 -sample_fmt s16 converted.wav
 ```
 
 ## Renode
@@ -144,13 +162,15 @@ python3 renode/wav_capture_to_wav.py --output captured.wav
 ## Python tools (reference)
 
 All scripts are pure standard library (Python 3, `wave` + `audioop`; `pyserial`
-only for `--port`, installed by setup part 1D). Run them from the project root. `audioop` was removed in
-Python 3.13 — `wav_to_uart.py` then needs an older interpreter or a
-pre-converted WAV (`ffmpeg -ar 16000 -ac 1 -sample_fmt s16 -i in.wav out.wav`).
+only for `--port`, installed by setup part 1D — see "Running" for the venv to
+activate). Run them from the project root. `audioop` is only needed to
+convert a WAV that isn't already 16 kHz mono 16-bit, and was removed in
+Python 3.13 — for such a WAV, use Python 3.12 or pre-convert it
+(`ffmpeg -i in.wav -ar 16000 -ac 1 -sample_fmt s16 out.wav`).
 
 | Script | What it does | Usage |
 |--------|--------------|-------|
-| `tools/wav_to_uart.py` | Host-side sender. Converts any WAV to mono/16-bit/16 kHz PCM, waits for the board's `"START\r\n"`, sends the 4-byte sample-count header, then streams PCM while honouring the board's credit-based (`0x06` ACK) flow control. Works against a serial port or a Renode UART/TCP bridge. | `python3 tools/wav_to_uart.py ../testdata/sample.wav --port /dev/ttyUSB0`<br>`python3 tools/wav_to_uart.py ../testdata/sample_1s.wav --tcp localhost:3456` |
+| `tools/wav_to_uart.py` | Host-side sender. Converts any WAV to mono/16-bit/16 kHz PCM, waits for the board's `"START\r\n"`, sends the 4-byte sample-count header, then streams PCM while honouring the board's credit-based (`0x06` ACK) flow control. Works against a serial port or a Renode UART/TCP bridge. | `python3 tools/wav_to_uart.py ../testdata/sample.wav --port /dev/ttyUSB0` (macOS: `--port /dev/cu.usbserial-…`)<br>`python3 tools/wav_to_uart.py ../testdata/sample_1s.wav --tcp localhost:3456` |
 | `renode/wav_capture_to_wav.py` | Post-processes the Renode demo output: wraps the raw PCM that `audio_out_demo.resc`'s `SPI3->DR` write hook dumped (stereo, interleaved L/R, 16-bit, 16 kHz) into a real `.wav` for listening or diffing against the source. | `python3 renode/wav_capture_to_wav.py --output captured.wav`<br>`python3 renode/wav_capture_to_wav.py --input /tmp/audio_out_capture.raw --output captured.wav` |
 
 ## Debugging with GDB
@@ -198,7 +218,7 @@ is usually an I2C wiring/ack issue — set a breakpoint on `cs43_write` in
 
 ## Provenance / documented edits
 
-- `stm32f407.ld`, `startup_stm32f407.s`: copied from `../simple_sine_led`
+- `stm32f407.ld`, `startup_stm32f407.s`: copied from `simple_sine_led`
   with two additions (see comments in each file for details):
   - a `.ccmram` (NOLOAD) output section, 64 KB at `0x10000000`, for
     `src/uart_rx.c`'s RX ring buffer.
@@ -207,22 +227,21 @@ is usually an I2C wiring/ack issue — set a breakpoint on `cs43_write` in
     `simple_sine_led`'s startup file only wires `SysTick_Handler` and lets
     every other IRQ fall through to `Default_Handler`.
 - `syscalls.c`, `arm-none-eabi.cmake`: copied unmodified from
-  `../simple_sine_led`.
-- `src/stm32f407.h`: copied from `../echo_voice/src/stm32f407.h` with one
-  addition, `USART_CR1_RXNEIE` (echo_voice never enables the USART2 RX
+  `simple_sine_led`.
+- `src/stm32f407.h`: copied from an earlier internal project with one
+  addition, `USART_CR1_RXNEIE` (that project never enabled the USART2 RX
   interrupt).
-- `src/hal.c/h`: copied from `../echo_voice/src/hal.c/h` with one addition,
-  `uart_write_bytes()` (raw byte send, needed for ACK bytes; copied from
-  `../../wakeword_et_dev/src/hal.c` for consistency).
-- `src/audio_out.c/h`: adapted from `../echo_voice/src/audio_out.c/h` —
-  same CS43L22/I2C1/I2S3/DMA1-Stream5 register sequence, plus PLLI2S
-  startup (echo_voice relies on a mic init routine this project doesn't
-  have) and a `fill_dac_buf()` that pulls from `uart_rx.c`'s ring instead
+- `src/hal.c/h`: copied from the same project with one addition,
+  `uart_write_bytes()` (raw byte send, needed for ACK bytes).
+- `src/audio_out.c/h`: adapted from the same project — same
+  CS43L22/I2C1/I2S3/DMA1-Stream5 register sequence, plus PLLI2S startup
+  (the original relied on a mic init routine this project doesn't have) and
+  a `fill_dac_buf()` that pulls from `uart_rx.c`'s ring instead
   of a mic delay ring, with silence-padding and an end-of-stream flag.
 - `src/uart_rx.c/h`, `src/main.c`, `tools/wav_to_uart.py`: new for this
   project.
-- `renode/CS43L22.cs`, `renode/stm32f4_discovery_audio.repl`: moved from the
-  top-level `renode_code/` scratch directory (since retired). `CS43L22.cs`
+- `renode/CS43L22.cs`, `renode/stm32f4_discovery_audio.repl`: carried over
+  from earlier internal Renode experiments. `CS43L22.cs`
   needed a `FinishTransmission()` method added — without it, it failed to
   compile at all under Renode 1.16.1's `II2CPeripheral` interface. The repl
   gained the same CCM RAM/SysTick/memory-size fixes as

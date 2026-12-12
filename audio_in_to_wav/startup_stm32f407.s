@@ -18,7 +18,7 @@
  *     real handler, so IRQ 14's vector now points at DMA1_Stream3_IRQHandler
  *     (defined in pdm_mic.c) instead of Default_Handler. SysTick_Handler and
  *     DMA1_Stream3_IRQHandler are plain (non-weak) externs here, matching
- *     ../../wakeword_et_dev/startup_stm32f407.s, since both are always
+ *     an earlier internal project's startup file, since both are always
  *     defined exactly once (in hal.c / pdm_mic.c) with no weak-override use
  *     case in this project.
  */

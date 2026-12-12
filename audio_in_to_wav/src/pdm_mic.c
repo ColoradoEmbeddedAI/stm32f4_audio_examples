@@ -1,4 +1,4 @@
-/* Originally copied from ../../../wakeword_et_dev/src/pdm_mic.c; the capture
+/* Originally copied from an earlier internal project's pdm_mic.c; the capture
  * path (clocking, DMA, CIC filter) is unchanged, but the window/hop-ready
  * API has since been replaced with a plain monotonic sample counter — see
  * pdm_mic_get_ring()/pdm_mic_samples_written() and the "Windowing model"

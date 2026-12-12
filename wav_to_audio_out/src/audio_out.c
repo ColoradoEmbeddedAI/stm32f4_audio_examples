@@ -1,7 +1,7 @@
-/* Adapted from ../../../echo_voice/src/audio_out.c (known-working CS43L22/
- * I2S3 register sequence). Changes from that file:
+/* Adapted from an earlier internal project's audio_out.c (known-working
+ * CS43L22/I2S3 register sequence). Changes from that file:
  *   - Added PLLI2S startup here (copied from
- *     ../../../wakeword_et_dev/src/pdm_mic.c's pdm_mic_init()) -- echo_voice
+ *     the PDM mic driver's pdm_mic_init()) -- the original
  *     relies on pdm_mic_init() already having started PLLI2S since it also
  *     has a mic path; this project has none, so audio_out_init() must do
  *     it itself.
@@ -173,7 +173,7 @@ void audio_out_init(void) {
     RCC->APB1ENR |= RCC_APB1ENR_SPI3EN | RCC_APB1ENR_I2C1EN;
 
     /* Start PLLI2S: N=213, R=2 → 106.5 MHz I2S clock.
-     * (echo_voice relies on pdm_mic_init() having already done this; this
+     * (the original relied on pdm_mic_init() having already done this; this
      * project has no mic path, so it's done here instead.) */
     RCC->PLLI2SCFGR = RCC_PLLI2SCFGR_PLLI2SN(213) | RCC_PLLI2SCFGR_PLLI2SR(2);
     RCC->CR |= RCC_CR_PLLI2SON;

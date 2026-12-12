@@ -1,4 +1,4 @@
-/* Copied unmodified from ../../../wakeword_et_dev/src/pdm_mic.h */
+/* Originally copied from an earlier internal project's pdm_mic.h */
 
 #ifndef PDM_MIC_H
 #define PDM_MIC_H

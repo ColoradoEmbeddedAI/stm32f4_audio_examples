@@ -5,9 +5,9 @@
  *
  * All addresses from STM32F407 reference manual RM0090.
  *
- * Copied from ../../../echo_voice/src/stm32f407.h with one addition:
+ * Copied from an earlier internal project's stm32f407.h with one addition:
  * USART_CR1_RXNEIE, needed by src/uart_rx.c to drive the interrupt-based
- * UART RX ring buffer (echo_voice never enables the USART2 RX interrupt).
+ * UART RX ring buffer (that project never enabled the USART2 RX interrupt).
  */
 
 #ifndef STM32F407_H

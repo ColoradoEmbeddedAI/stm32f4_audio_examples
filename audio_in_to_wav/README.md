@@ -4,12 +4,11 @@ Streams audio from the STM32F4 Discovery board's onboard MP45DT02 PDM
 microphone over UART to a host Python script, which saves it as a `.wav`
 file.
 
-Bare-metal (no HAL/RTOS), built the same way as the rest of
-`stm32f4discovery_misc_projects`. Linker script, startup file, and
-`syscalls.c` are copied from `../simple_sine_led` (see "Provenance" below for
-the exact deltas); `src/hal.c/h` and `src/pdm_mic.c/h` originate from
-`../../wakeword_et_dev`, whose `debug_main.cpp` is the known-working basis
-for `src/main.c`. The PDM capture path (clocking, DMA, CIC filter) is
+Bare-metal (no HAL/RTOS). Linker script, startup file, and `syscalls.c` are
+copied from the [`simple_sine_led`](https://github.com/ColoradoEmbeddedAI/simple_sine_led)
+sample (see "Provenance" below for the exact deltas); `src/hal.c/h`,
+`src/pdm_mic.c/h`, and `src/main.c` are adapted from known-working code in an
+earlier internal project. The PDM capture path (clocking, DMA, CIC filter) is
 unchanged from that origin, but `pdm_mic.c/h`'s public API has since been
 replaced with a plain monotonic sample counter — see the "Windowing model"
 comment in `src/pdm_mic.h` for the current design, which lets a caller pick
@@ -39,7 +38,12 @@ cmake --preset stm32-renode
 cmake --build --preset stm32-renode
 ```
 
-Both produce `build/<preset>/firmware.elf` / `firmware.bin`.
+Both produce `build/<preset>/firmware.elf` / `firmware.bin`. The Renode build
+also runs `tools/wav_to_c_array.py` (with whichever Python 3 CMake finds) to
+generate `build/stm32-renode/generated/synthetic_audio_data.h` from
+`../testdata/sample.wav`. Don't put a copy in `src/generated/`: it would be
+used instead of the generated one, here and in any other project that
+compiles `src/synthetic_mic.c`.
 
 ## Flashing (real hardware)
 
@@ -55,7 +59,22 @@ openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
 
 ## Running
 
-Against real hardware:
+The Python tools need the virtual environment that has pyserial (setup
+part 1D). Activate it first, in every new terminal:
+```
+source ~/executorch/et-env/bin/activate   # if you did setup part 1C
+source ~/venvs/serial/bin/activate        # otherwise
+```
+(On macOS, the system `python3` is Apple's Python 3.9, which has no
+pyserial.)
+
+The USB-UART adapter is usually `/dev/ttyUSB0` on Ubuntu/WSL2 and
+`/dev/cu.usbserial-<something>` on macOS. `python3 -m serial.tools.list_ports -v`
+lists the ports.
+
+Against real hardware, start the script, then press the board's black reset
+button (the firmware sends its `START` marker only once, right after boot;
+the script gives up after 10 s without it):
 ```
 python3 tools/uart_to_wav.py --port /dev/ttyUSB0 --duration 10 --output out.wav
 ```
@@ -66,7 +85,9 @@ Expected output includes a peak/RMS sanity check:
 - peak `200`–`5000` → normal speech level, mic is working
 - peak `> 30000` → clipping (increase `PDM_SCALE_SHIFT`)
 
-Play the result with `aplay out.wav` or open it in Audacity.
+Play the result with `aplay out.wav` (Ubuntu), `afplay out.wav` (macOS), or
+open it in Audacity or any audio player (on WSL2, a Windows player is
+easiest).
 
 ## Renode
 
@@ -75,10 +96,11 @@ Instead, the `stm32-renode` build links `src/synthetic_mic.c` in place of
 `src/pdm_mic.c` — it implements the identical `pdm_mic_init()`/
 `pdm_mic_get_ring()`/`pdm_mic_samples_written()` interface (declared in
 `src/pdm_mic.h`), but replays a WAV-derived PCM array
-(`src/generated/synthetic_audio_data.h`) instead of reading real hardware.
+(`generated/synthetic_audio_data.h`, generated into the build directory at
+build time) instead of reading real hardware.
 `src/main.c` is unchanged between the two builds.
 
-The committed default embeds the first 6 seconds of `../testdata/sample.wav`
+The default build embeds the first 6 seconds of `../testdata/sample.wav`
 (a real captured sample, already 16 kHz mono) as the buffer's *compiled-in
 capacity* — 96000 samples. That capacity is fixed at build time (see
 "Changing the buffer capacity" below), but which WAV actually plays back is
@@ -137,38 +159,42 @@ renode --disable-gui \
 a shorter clip just loops sooner. Running `renode renode/audio_in_demo.resc`
 directly with no overrides falls back to the committed default
 (`renode/default_synthetic_audio.bin`, a pre-converted copy of the same WAV
-baked into flash, kept in sync with `src/generated/synthetic_audio_data.h`).
+baked into flash, kept in sync with the generated header).
 
 ### Changing the buffer capacity
 
 The 96000-sample/6-second capacity itself is still a compile-time constant
-(`SYNTHETIC_AUDIO_PCM_LEN` in `src/generated/synthetic_audio_data.h`) — no
-reference WAV can exceed it without a rebuild. To raise it (e.g. for longer
-clips):
+(`SYNTHETIC_AUDIO_PCM_LEN` in the generated header, set by the
+`SYNTHETIC_AUDIO_SECONDS` CMake cache variable) — no reference WAV can exceed
+it without a rebuild. To raise it (e.g. for longer clips):
 ```
-python3 tools/wav_to_c_array.py ../testdata/sample.wav \
-    --output src/generated/synthetic_audio_data.h --seconds 10
-python3 tools/wav_to_pcm_bin.py ../testdata/sample.wav \
-    --output renode/default_synthetic_audio.bin --max-samples 160000
+cmake --preset stm32-renode -DSYNTHETIC_AUDIO_SECONDS=10
 cmake --build --preset stm32-renode
 ```
-(both commands must point at the same reference WAV and matching
-sample count, so the committed default and the compiled-in capacity stay
-consistent). Every WAV played back afterward, up to the new capacity, still
-needs no further rebuild.
+The cache variable sticks; run `cmake --preset stm32-renode
+-DSYNTHETIC_AUDIO_SECONDS=6` to go back. Every WAV played back afterward, up
+to the new capacity, still needs no further rebuild. To also make the
+no-override fallback (`renode/default_synthetic_audio.bin`) fill the larger
+buffer, regenerate it with a matching sample count:
+```
+python3 tools/wav_to_pcm_bin.py ../testdata/sample.wav \
+    --output renode/default_synthetic_audio.bin --max-samples 160000
+```
 
 ## Python tools (reference)
 
 All scripts are pure standard library (Python 3, `wave` + `audioop`; `pyserial`
-only for `--port`, installed by setup part 1D). Run them from the project root. `audioop` was removed in
-Python 3.13 — the format-converting scripts need an older interpreter or a
-pre-converted 16 kHz mono WAV.
+only for `--port`, installed by setup part 1D — see "Running" for the venv to
+activate). Run them from the project root. `audioop` is only needed to
+convert a WAV that isn't already 16 kHz mono 16-bit, and was removed in
+Python 3.13 — for such a WAV, use Python 3.12 or pre-convert it
+(`ffmpeg -i in.wav -ar 16000 -ac 1 -sample_fmt s16 out.wav`).
 
 | Script | What it does | Usage |
 |--------|--------------|-------|
-| `tools/uart_to_wav.py` | Host-side capture. Reads the raw 16 kHz/mono `int16` PCM stream the firmware sends (after the `"START\r\n"` marker) from a serial port or a Renode UART/TCP bridge, records `--duration` seconds, and writes a WAV. Prints a peak/RMS sanity check. | `python3 tools/uart_to_wav.py --port /dev/ttyUSB0 --duration 10 --output out.wav`<br>`python3 tools/uart_to_wav.py --tcp localhost:3456 --duration 3 --output out.wav` |
+| `tools/uart_to_wav.py` | Host-side capture. Reads the raw 16 kHz/mono `int16` PCM stream the firmware sends (after the `"START\r\n"` marker) from a serial port or a Renode UART/TCP bridge, records `--duration` seconds, and writes a WAV. Prints a peak/RMS sanity check. | `python3 tools/uart_to_wav.py --port /dev/ttyUSB0 --duration 10 --output out.wav` (macOS: `--port /dev/cu.usbserial-…`)<br>`python3 tools/uart_to_wav.py --tcp localhost:3456 --duration 3 --output out.wav` |
 | `tools/clip_wav.py` | Cuts a sub-clip out of a WAV by start time and length. Preserves the input's rate/width/channels exactly — no resampling or format conversion. Handy for pulling one 1-second window out of a longer capture. | `python3 tools/clip_wav.py capture.wav --start 1.5 --length-ms 1000 --output clip.wav` |
-| `tools/wav_to_c_array.py` | Build-time converter: turns a WAV into `src/generated/synthetic_audio_data.h` (mono/16-bit/16 kHz C array) used by `src/synthetic_mic.c` in the Renode build. `--seconds` sets the compiled-in buffer capacity; the input WAV is optional (omit for an all-zero array of that size). | `python3 tools/wav_to_c_array.py ../testdata/sample.wav --output src/generated/synthetic_audio_data.h --seconds 6` |
+| `tools/wav_to_c_array.py` | Build-time converter: turns a WAV into `synthetic_audio_data.h` (mono/16-bit/16 kHz C array) used by `src/synthetic_mic.c` in the Renode build. The `stm32-renode` build runs it for you. `--seconds` sets the compiled-in buffer capacity; the input WAV is optional (omit for an all-zero array of that size). Creates the output's directory. | `python3 tools/wav_to_c_array.py ../testdata/sample.wav --output /tmp/synthetic_audio_data.h --seconds 6` |
 | `tools/wav_to_pcm_bin.py` | Runtime converter: same mono/16-bit/16 kHz conversion, but emits a raw little-endian `int16` `.bin` that `renode/audio_in_demo.resc` injects into an already-built `firmware.elf` via `sysbus LoadBinary`. `--max-samples` must not exceed `SYNTHETIC_AUDIO_PCM_LEN`. | `python3 tools/wav_to_pcm_bin.py ../testdata/sample.wav --output /tmp/injected.bin --max-samples 96000` |
 | `tools/run_audio_in_demo.py` | One-command wrapper around the two above plus Renode: reads the ELF's buffer capacity, converts `--wav` with `wav_to_pcm_bin.py`, and launches `renode/audio_in_demo.resc` with the injection overrides — no firmware rebuild. | `python3 tools/run_audio_in_demo.py --wav ../testdata/sample_1s.wav` |
 
@@ -207,7 +233,7 @@ IACCVIOL.
 
 ## Provenance / documented edits
 
-- `stm32f407.ld`, `startup_stm32f407.s`: copied from `../simple_sine_led`
+- `stm32f407.ld`, `startup_stm32f407.s`: copied from `simple_sine_led`
   with two additions (see comments in each file for details):
   - a `.ccmram` (NOLOAD) output section, 64 KB at `0x10000000`, for
     `pdm_mic.c`'s/`synthetic_mic.c`'s PCM ring buffer.
@@ -215,8 +241,10 @@ IACCVIOL.
     (IRQ 14) — `simple_sine_led`'s startup file only wires `SysTick_Handler`
     and lets every other IRQ fall through to `Default_Handler`.
 - `syscalls.c`, `arm-none-eabi.cmake`: copied unmodified from
-  `../simple_sine_led`.
-- `src/hal.c/h`, `src/pdm_mic.c/h`, `src/stm32f407.h`: new for this project
+  `simple_sine_led`.
+- `src/hal.c/h`, `src/pdm_mic.c/h`: adapted from an earlier internal
+  project.
+- `src/stm32f407.h`: new for this project.
 - `src/synthetic_mic.c`, `tools/wav_to_c_array.py`, `renode/`: new for this
   project.
 - `src/synthetic_mic.c`'s `synthetic_audio_pcm_len` (a non-const global, not

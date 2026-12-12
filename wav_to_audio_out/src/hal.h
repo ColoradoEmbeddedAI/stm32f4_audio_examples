@@ -1,6 +1,5 @@
-/* Copied from ../../../echo_voice/src/hal.h with one addition:
- * uart_write_bytes(), needed to send raw (non-string) ACK bytes -- copied
- * from ../../../wakeword_et_dev/src/hal.h for consistency. */
+/* Copied from an earlier internal project's hal.h with one addition:
+ * uart_write_bytes(), needed to send raw (non-string) ACK bytes. */
 
 #ifndef HAL_H
 #define HAL_H

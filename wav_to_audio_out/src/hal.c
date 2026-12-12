@@ -1,4 +1,4 @@
-/* Copied unmodified from ../../../echo_voice/src/hal.c */
+/* Copied from an earlier internal project's hal.c */
 
 #include "hal.h"
 #include "stm32f407.h"
@@ -33,8 +33,7 @@ void uart_puts(const char *s) {
     while (!(USART2->SR & USART_SR_TC));
 }
 
-/* Added (not in echo_voice/src/hal.c): raw byte send, used for ACK bytes.
- * Copied from ../../../wakeword_et_dev/src/hal.c's uart_write_bytes(). */
+/* Added (not in the original hal.c): raw byte send, used for ACK bytes. */
 void uart_write_bytes(const void *buf, size_t n) {
     const uint8_t *p = (const uint8_t *)buf;
     for (size_t i = 0; i < n; i++) {

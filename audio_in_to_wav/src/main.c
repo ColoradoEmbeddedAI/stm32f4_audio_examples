@@ -3,7 +3,7 @@
  *
  * Run tools/uart_to_wav.py on the host to receive and save a WAV file.
  *
- * Adapted from ../../../wakeword_et_dev/src/debug_main.cpp (known working):
+ * Adapted from a known-working debug_main.cpp in an earlier internal project:
  *   - Converted from .cpp to plain C (the code was already C-compatible;
  *     this project has no C++/ExecuTorch dependency).
  *   - Renamed file to main.c; comments reworded for this standalone project.
