@@ -40,7 +40,7 @@ def main():
 
     n_frames = len(raw) // 4
     print(f"Wrote {args.output}: {n_frames} stereo frames ({n_frames / SAMPLE_RATE:.2f}s)")
-    print(f"Play with: aplay {args.output}")
+    print(f"Play with: aplay {args.output}  (macOS: afplay; WSL2: any Windows player)")
 
 
 if __name__ == "__main__":

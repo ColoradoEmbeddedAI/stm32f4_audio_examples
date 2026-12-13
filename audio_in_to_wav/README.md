@@ -62,9 +62,14 @@ openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
 The Python tools need the virtual environment that has pyserial (setup
 part 1D). Activate it first, in every new terminal:
 ```
-source ~/executorch/et-env/bin/activate   # if you did setup part 1C
-source ~/venvs/serial/bin/activate        # otherwise
+source ~/venvs/serial/bin/activate        # if you installed pyserial there (setup 1D, step 4)
+source ~/executorch/et-env/bin/activate   # if you installed it into et-env instead
 ```
+Use whichever environment you ran `pip install pyserial==3.5` in. If you
+did part 1D before part 1C (the course order), that is `~/venvs/serial`:
+et-env has pyserial only if you also installed it there (setup 1C, end of
+step 10). `python3 -c "import serial"` tells you whether the active
+environment has it.
 (On macOS, the system `python3` is Apple's Python 3.9, which has no
 pyserial.)
 
@@ -86,8 +91,11 @@ Expected output includes a peak/RMS sanity check:
 - peak `> 30000` → clipping (increase `PDM_SCALE_SHIFT`)
 
 Play the result with `aplay out.wav` (Ubuntu), `afplay out.wav` (macOS), or
-open it in Audacity or any audio player (on WSL2, a Windows player is
-easiest).
+open it in Audacity or any audio player. `aplay` comes with
+`sudo apt install alsa-utils`. On WSL2, a Windows player is easiest: copy
+the file to Windows (`cp out.wav /mnt/c/Users/<you>/Downloads/`) and open
+it there, or run `explorer.exe .` in the folder and double-click
+`out.wav`.
 
 ## Renode
 
@@ -206,7 +214,8 @@ cmake --build --preset stm32 --target debug
 # (equivalent to: openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "transport select hla_swd")
 
 # terminal 2: connect GDB
-arm-none-eabi-gdb build/stm32/firmware.elf
+gdb-multiarch build/stm32/firmware.elf       # Ubuntu / WSL2
+# arm-none-eabi-gdb build/stm32/firmware.elf # macOS
 (gdb) target remote :3333
 (gdb) monitor reset halt
 (gdb) break pdm_mic_init

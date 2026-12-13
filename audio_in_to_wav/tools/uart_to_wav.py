@@ -31,6 +31,7 @@ Sanity check on peak amplitude:
 """
 
 import argparse
+import platform
 import socket
 import struct
 import sys
@@ -225,6 +226,8 @@ def main():
     print_stats(raw)
     player = "afplay" if sys.platform == "darwin" else "aplay"
     print(f"\nPlay with:  {player} {args.output}")
+    if "microsoft" in platform.release().lower():
+        print("  (WSL2: or open it with a Windows player, e.g. 'explorer.exe .' and double-click it)")
 
 
 if __name__ == "__main__":
