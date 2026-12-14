@@ -167,7 +167,7 @@ python3 renode/wav_capture_to_wav.py --output captured.wav
 ## Python tools (reference)
 
 All scripts are pure standard library (Python 3, `wave` + `audioop`; `pyserial`
-only for `--port`, installed by setup part 1D — see "Running" for the venv to
+only for `--port`, installed by [setup part 1D](https://github.com/ColoradoEmbeddedAI/setup/blob/main/parts/1D-stm32f4-discovery-board.md) — see "Running" for the venv to
 activate). Run them from the project root. `audioop` is only needed to
 convert a WAV that isn't already 16 kHz mono 16-bit, and was removed in
 Python 3.13 — for such a WAV, use Python 3.12 or pre-convert it
