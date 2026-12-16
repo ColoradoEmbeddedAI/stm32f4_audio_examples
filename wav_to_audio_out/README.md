@@ -23,7 +23,7 @@ sample (see "Provenance" below for the exact deltas).
    control**: it may only send `UART_RX_WINDOW_BYTES` (4096) bytes for each
    ACK byte (`0x06`) it has received and not yet spent. The board sends one
    more ACK every time its playback DMA ISR frees a window's worth of ring
-   space (roughly every ~64 ms of audio played). This exists because UART
+   space (every 2,048 samples, which is 128 ms of audio played). This exists because UART
    can push data ~3x faster than 16 kHz/16-bit real-time playback consumes
    it — without flow control the board's ring buffer would overflow.
 6. Once all `total_samples` samples have been played, the board outputs

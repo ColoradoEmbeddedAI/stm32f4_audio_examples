@@ -25,9 +25,9 @@ Steps:
        open it in Audacity
 
 Sanity check on peak amplitude:
-    < 10        -> mic not producing signal (check PB10/PC3 wiring, PDM_SCALE_SHIFT)
+    < 10        -> mic not producing signal (check PB10/PC3 wiring, PDM_GAIN_NUM/PDM_GAIN_SHIFT)
     200-5000    -> normal speech, mic is working
-    > 30000     -> clipping (increase PDM_SCALE_SHIFT in src/pdm_mic.c)
+    > 30000     -> clipping (lower PDM_GAIN_NUM or raise PDM_GAIN_SHIFT in src/pdm_mic.c)
 """
 
 import argparse
@@ -205,9 +205,9 @@ def print_stats(raw_bytes):
     print(f"  RMS     : {rms:.1f}")
     if peak < 10:
         print("  WARNING : peak < 10 -- mic may not be working "
-              "(check PB10/PC3 wiring or PDM_SCALE_SHIFT)")
+              "(check PB10/PC3 wiring or PDM_GAIN_NUM/PDM_GAIN_SHIFT)")
     elif peak > 30000:
-        print("  WARNING : clipping detected -- increase PDM_SCALE_SHIFT in src/pdm_mic.c")
+        print("  WARNING : clipping detected -- lower PDM_GAIN_NUM or raise PDM_GAIN_SHIFT in src/pdm_mic.c")
     else:
         print("  Status  : amplitude looks reasonable")
 

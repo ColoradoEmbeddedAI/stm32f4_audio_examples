@@ -86,9 +86,9 @@ python3 tools/uart_to_wav.py --port /dev/ttyUSB0 --duration 10 --output out.wav
 
 Expected output includes a peak/RMS sanity check:
 - peak `< 10` → mic not producing signal (check PB10/PC3 wiring, or
-  `PDM_SCALE_SHIFT` in `src/pdm_mic.c`)
+  `PDM_GAIN_NUM`/`PDM_GAIN_SHIFT` in `src/pdm_mic.c`)
 - peak `200`–`5000` → normal speech level, mic is working
-- peak `> 30000` → clipping (increase `PDM_SCALE_SHIFT`)
+- peak `> 30000` → clipping (lower `PDM_GAIN_NUM` or raise `PDM_GAIN_SHIFT`)
 
 Play the result with `aplay out.wav` (Ubuntu), `afplay out.wav` (macOS), or
 open it in Audacity or any audio player. `aplay` comes with

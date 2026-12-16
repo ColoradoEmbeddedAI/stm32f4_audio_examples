@@ -34,15 +34,13 @@ extern void uart_puts(const char *s);
  *
  * DMA interrupt interval: 640 halfwords → 160 PCM samples = 10 ms
  *
- * NOTE: The CIC shift amount (PDM_SCALE_SHIFT) must be tuned empirically.
- *   CIC gain = M^3 = 262144 = 2^18. A total right-shift of 14 bits leaves
- *   headroom for the peak factor of human speech (~3 dB below full scale).
- *   If PCM values saturate (always ±32767), increase the shift.
- *   If values are tiny (< ±100 even for loud speech), decrease it.
- *   Use UART debug output from main() to print raw PCM values while speaking.
+ * NOTE: The output gain (PDM_GAIN_NUM / 2^PDM_GAIN_SHIFT, below) must be
+ *   tuned empirically. CIC gain = M^3 = 262144 = 2^18, so the CIC output is
+ *   scaled down to fit int16 with headroom for speech peaks. See the comment
+ *   above PDM_GAIN_NUM for the tuning history and how to adjust it.
  */
 /* Rational (multiply-then-shift) gain instead of a pure power-of-2 shift --
- * gives finer-grained control than PDM_SCALE_SHIFT alone could (whose steps
+ * gives finer-grained control than the old PDM_SCALE_SHIFT alone could (whose steps
  * are always a full 2x apart). shift=1 clipped hard on normal-volume speech
  * (peak pinned at 32767, sustained RMS ~20000 during a spoken "yes" --
  * confirmed via captured-audio analysis during a debugging session).
@@ -58,8 +56,10 @@ extern void uart_puts(const char *s);
  * change than this driver-level gain tweak.
  * Tune empirically: if PCM values saturate (always ±32767), reduce
  * PDM_GAIN_NUM or increase PDM_GAIN_SHIFT. If values are tiny (< ±100 even
- * for loud speech), do the reverse. Use UART debug output from main() to
- * print raw PCM values while speaking. */
+ * for loud speech), do the reverse. To check, record a few words with
+ * tools/uart_to_wav.py and look at the waveform, not just the printed peak:
+ * the CIC output can carry a DC offset (a few hundred counts) that inflates
+ * peak and RMS even in a quiet room. */
 #define PDM_GAIN_NUM        3
 #define PDM_GAIN_SHIFT      5
 #define PDM_DMA_HALF        640     /* halfwords per DMA half (10 ms of PDM) */
